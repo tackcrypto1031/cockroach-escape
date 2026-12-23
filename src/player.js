@@ -41,7 +41,7 @@ export class Player {
     this.v.copy(this.p).sub(this.pp).multiplyScalar(1 / Math.max(dt, 1e-4)); this.fly = damp(this.fly, this.mode === 'fly' ? 1 - this.perch : this.mode === 'land' ? 1 - sstep(.8, 1, this.modeT / (this.landD || 1)) : 0, 12, dt); const s = Math.hypot(this.v.x, this.v.z); this.speed = damp(this.speed, s, 14, dt); this.run = air ? 0 : clamp(this.speed / 6); this.gait += air ? 0 : s * 3.3 * dt + this.run * 9 * dt;
     this.shake *= Math.exp(-dt * 7); this.kick *= Math.exp(-dt * 5); this.eat = Math.max(0, this.eat - dt * 2.2); this.roll = damp(this.roll, clamp(this.tr * .12, -.3, .3) * c.lean, 6, dt); this.lift = damp(this.lift, air || this.hold > 0 ? 0 : Math.max(0, Math.min(c.eye, g.cover(this.p.x, this.p.z) - .12) - H), 3.5, dt);
     // how much is streaming past the eyes right now: turning, climbing or falling, running
-    const yr = Math.abs(wrapAng(this.yaw - this.pyaw)) / dt; this.pyaw = this.yaw; const busy = c.tunnel * clamp(Math.max(yr / 1.7, Math.abs(this.v.y) / 14, this.run * .38)); this.pp.copy(this.p); this.tunnel = damp(this.tunnel, busy, busy > this.tunnel ? 9 : 2.5, dt); this.flow = damp(this.flow, c.flow * this.run, 5, dt); return ev;
+    const yr = Math.abs(wrapAng(this.yaw - this.pyaw)) / Math.max(dt, 1e-4); this.pyaw = this.yaw; const busy = c.tunnel * clamp(Math.max(yr / 1.7, Math.abs(this.v.y) / 14, this.run * .38)); this.pp.copy(this.p); this.tunnel = damp(this.tunnel, busy, busy > this.tunnel ? 9 : 2.5, dt); this.flow = damp(this.flow, c.flow * this.run, 5, dt); return ev;
   }
   camera(cam) {
     const c = this.c, t = this.t, R = this.run, S = this.shake * c.shake, j = S * .055, e = (k, s) => noise1(t * k, s), gait = this.gait, b = c.bob, w = c.sway;

@@ -14,9 +14,9 @@ import { LINK, card, copyLink, words } from './share.js';
 import { RX, RZ } from './world.js';
 
 const TAKE = { p: V(-3.1043, .17, -5.0097), q: Q().set(-.412, .1007, -.0506, -.9042), fov: 70 }, NEST = 4.25, LOOP_END = 12.2; // room units, 1 = 10 cm
-const touch = matchMedia('(hover: none) and (pointer: coarse)').matches || new URLSearchParams(location.search).has('touch'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = touch && Math.min(screen.width, screen.height) < 900;
+const touch = matchMedia('(hover: none) and (pointer: coarse)').matches || new URLSearchParams(location.search).has('touch'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, lite = (() => { try { return sessionStorage.getItem('roach-lite') === '1'; } catch { return false; } })(), phone = lite || touch && Math.min(screen.width, screen.height) < 900;
 const body = document.body, video = { intro: $('intro'), outro: $('outro') }, snd = new Sound(); document.documentElement.classList.toggle('touch', touch); body.classList.toggle('touch', touch);
-let E, hud, player, limbs, chaser, danger, puffs, cookies, tally = new Tally(), key = new Reflex(), cool = new Cooldown(), flight = new Flight(), gt = 0, inv = 0, koT = 0, lvl = 0, hurt = 0, last = 0, slow = 1, nestSrc = null, urls = {}, rafOn = true, shownAt = 0, tip = 0, due = false;
+let E, hud, player, limbs, chaser, danger, puffs, cookies, tally = new Tally(), key = new Reflex(), cool = new Cooldown(), flight = new Flight(), gt = 0, inv = 0, koT = 0, lvl = 0, hurt = 0, last = 0, slow = 1, nestSrc = null, urls = {}, rafOn = true, shownAt = 0, tip = 0, due = false, by = Infinity, lost = 0, dirty = false;
 // comfort level, remembered in this browser
 const set = { c: calm ? 'max' : 'mid' }; try { const o = JSON.parse(localStorage.getItem('roach-set') || '{}'); if (COMFORT[o.c]) set.c = o.c; } catch { /* private mode */ }
 const keep = () => { try { localStorage.setItem('roach-set', JSON.stringify(set)); } catch { /* private mode */ } };
@@ -36,7 +36,7 @@ const clip = async n => { const r = await fetch(`assets/${n}_${phone ? 'lo' : 'h
     E = new Engine($('view'), phone); let a = 0, v = 0; const show = () => { const p = Math.floor((a * .85 + v * .15) * 100); $('start').firstElementChild.style.width = p + '%'; $('start').lastElementChild.textContent = `載入中 ${p}%`; }; show();
     const film = clip('intro').catch(() => { }).then(() => { v = 1; show(); }); await Promise.all([E.load(p => { a = p; show(); }), film, snd.fetchAll()]);
     hud = new Hud(); limbs = new Limbs(); E.scene.add(limbs.group, limbs.body); E.cam.layers.enable(1); danger = new Danger(E.scene); puffs = new Puffs(E.scene); cookies = new Cookies(E.scene, E.grid, E.cookieData); player = new Player(E.grid, cookies); player.c = COMFORT[set.c]; chaser = new Chaser(E.grid, E.man, on); chaser.free = chaser.spots();
-    fresh(); step(1 / 60); E.render(chaser.x, chaser.z); $('start').disabled = false; $('start').lastElementChild.textContent = '開始逃跑'; state('title'); if (document.hasFocus()) $('start').focus({ preventScroll: true }); clip('outro').catch(() => { }); last = performance.now(); requestAnimationFrame(frame); window.GAME.ready = true;
+    fresh(); step(1 / 60); draw(1 / 60); $('start').disabled = false; $('start').lastElementChild.textContent = '開始逃跑'; state('title'); if (document.hasFocus()) $('start').focus({ preventScroll: true }); clip('outro').catch(() => { }); last = performance.now(); requestAnimationFrame(frame); window.GAME.ready = true;
   } catch (e) { console.warn(e); fail(/WebGL|context/i.test(String(e)) ? '這個瀏覽器沒有開啟 WebGL，沒辦法畫出 3D 畫面。請換一個瀏覽器或開啟硬體加速。' : '有檔案沒載入成功，可能是網路斷了一下。'); }
 })();
 
@@ -56,29 +56,35 @@ const on = {
 
 // ---------------------------------------------------------------- flow
 function fresh() { tally = new Tally(); key = new Reflex(); cool = new Cooldown(); flight = new Flight(); gt = inv = koT = lvl = hurt = tip = 0; slow = 1; due = false; player.reset(); player.handOver(TAKE.p, TAKE.q, TAKE.fov); chaser.reset(); chaser.nextAt = 2.4; danger.clear(); cookies.reset(player.p); player.begin(chaser); hud.score(0); hud.lives(0); hud.time(0); hud.fly(cool); hud.cue(null); if (nestSrc) { try { nestSrc.s.stop(); } catch { /* over */ } nestSrc = null; } }
-const run = v => v.play().then(() => true, () => false);
+const run = v => { try { return Promise.resolve(v.play()).then(() => true, () => false); } catch { return Promise.resolve(false); } }, soon = (p, ms, no) => Promise.race([p, new Promise(r => setTimeout(r, ms, no))]), curtain = on => $('black').classList.toggle('on', on);
+// some browsers (inside other apps, or saving battery) only play a video that was once started by a click: do that now for the closing clip
+const bless = v => { run(v); v.pause(); };
 async function start() {
-  snd.unlock(); window.focus(); $('view').focus({ preventScroll: true }); fresh(); if (!urls.intro) return begin(); state('intro'); const v = video.intro; v.currentTime = 0; v.classList.add('on'); if (!await run(v)) return begin(); await snd.ready; if (is('intro')) nestSrc = snd.play('intro', { g: .9, at: v.currentTime });
+  snd.unlock(); bless(video.outro); window.focus(); $('view').focus({ preventScroll: true }); fresh(); if (!urls.intro) return begin(); state('intro'); by = performance.now() + 13000; const v = video.intro; v.currentTime = 0; v.classList.add('on'); if (!await soon(run(v), 2500, false)) return is('intro') ? begin() : undefined; await snd.ready; if (is('intro')) nestSrc = snd.play('intro', { g: .9, at: v.currentTime });
 }
-function begin() { if (is('play')) return; state('play'); video.intro.classList.remove('on'); setTimeout(() => video.intro.pause(), 400); if (nestSrc) { const s = nestSrc; nestSrc = null; try { s.v.gain.setTargetAtTime(0, snd.c.currentTime, .12); s.s.stop(snd.c.currentTime + .8); } catch { /* over */ } } body.classList.add('fresh'); hud.call(touch ? '紅圈一出現，馬上點畫面！' : '紅圈一出現，馬上按空白鍵！', true); }
+function begin() { if (is('play')) return; state('play'); by = Infinity; curtain(false); video.intro.classList.remove('on'); setTimeout(() => video.intro.pause(), 400); if (nestSrc) { const s = nestSrc; nestSrc = null; try { s.v.gain.setTargetAtTime(0, snd.c.currentTime, .12); s.s.stop(snd.c.currentTime + .8); } catch { /* over */ } } body.classList.add('fresh'); hud.call(touch ? '紅圈一出現，馬上點畫面！' : '紅圈一出現，馬上按空白鍵！', true); }
 video.intro.addEventListener('timeupdate', () => { if (is('intro') && video.intro.currentTime > 9.06) begin(); }); video.intro.addEventListener('ended', () => { if (is('intro')) begin(); });
 function knockout() { state('ko'); koT = 0; slow = .28; hud.cutin('angry', '打中三下！', '逃回窩裡'); chaser.gloat(); snd.stop('music', .5); snd.stop('wing'); }
 // a thousand points: the game gives up
 function win() { state('win'); koT = 0; hud.cue(null); hud.call('1000 分！強制通關', true); snd.play('bonus', { g: 1 }); snd.play('ready', { g: .8 }); snd.stop('music', .8); puffs.sparks(player.p.clone().add(V(Math.sin(player.yaw) * 3, 1.2, Math.cos(player.yaw) * 3)), 70); if (!flight.on) chaser.panicRun(); danger.clear(); }
+// going home. The curtain must open again whatever happens to the clip: not loaded yet, refused by the browser, or stuck half way.
+// A still of the nest lies behind the video, so there is always something to see behind the result.
 async function goHome() {
-  $('black').classList.add('on'); snd.stopAll(); state('outro'); await new Promise(r => setTimeout(r, 420)); const v = video.outro; let ok = false; if (urls.outro) { v.currentTime = 0; ok = await run(v); } if (ok) { v.classList.add('on'); nestSrc = snd.play('outro', { g: .95 }); setTimeout(() => $('black').classList.remove('on'), 120); } else results();
+  curtain(true); state('outro'); by = performance.now() + 6500; snd.stopAll(); await new Promise(r => setTimeout(r, 420)); const v = video.outro; let ok = false; if (urls.outro) { v.currentTime = 0; ok = await soon(run(v), 1500, false); }
+  if (!is('outro')) return; v.classList.add('on'); if (ok) { nestSrc = snd.play('outro', { g: .95 }); setTimeout(() => curtain(false), 120); } else { if (urls.outro) v.currentTime = NEST; results(); }
 }
 video.outro.addEventListener('timeupdate', () => { const v = video.outro; if (is('outro') && v.currentTime > 4.1) results(); if (v.dataset.loop && v.currentTime > LOOP_END) v.currentTime = NEST; });
 video.outro.addEventListener('ended', () => { const v = video.outro; if (is('outro')) results(); v.dataset.loop = 1; v.currentTime = NEST; run(v); snd.loop('outro', .5, { a: NEST, b: LOOP_END, at: NEST, k: .4 }); });
 const mmss = s => `${s >= 60 ? Math.floor(s / 60) + ' 分 ' : ''}${Math.floor(s % 60)} 秒`;
 function results() {
+  by = Infinity; curtain(false);
   const n = tally.score, won = tally.won; let old = {}; try { old = JSON.parse(localStorage.getItem('roach-best2') || '{}'); } catch { /* first time */ } const best = +old.score || 0, fast = +old.time || 0, up = won ? !fast || gt < fast : n > best;
   try { localStorage.setItem('roach-best2', JSON.stringify({ score: Math.max(best, n), time: won ? (fast ? Math.min(fast, gt) : gt) : fast })); } catch { /* private mode */ }
   const F = tally.stages, rows = [['吃餅乾', `${tally.cookies} 片`, tally.pts.cookies], ['飛到腿、手、臉', `${F[0]}、${F[1]}、${F[2]} 次`, tally.pts.flight], ['閃過拖鞋', `${tally.dodges} 次`, ''], ['最快反應', key.n ? `${key.best.toFixed(2)} 秒` : '還沒有', '']];
   $('rows').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join(''); $('rh').textContent = won ? '強制通關！' : '逃回窩裡了'; $('result').classList.toggle('won', won); $('result').querySelector('.hero').src = `assets/ui_${won ? 'roach' : 'slipper'}.webp`; $('total').firstElementChild.textContent = n;
   $('best').textContent = won ? `${mmss(gt)}通關，${up ? '新紀錄！' : `最快 ${mmss(fast)}`}` : `撐了 ${mmss(gt)}，${up ? '新紀錄！' : `最高紀錄 ${best} 分`}`; $('best').className = up ? 'new' : ''; run1 = { won, score: n, time: mmss(gt), rows: rows.map(r => r.slice(0, 2)) }; dropCard(); state('score'); shownAt = performance.now(); $('again').focus({ preventScroll: true });
 }
-function replay() { if (!is('score') || performance.now() - shownAt < 700) return; state('outro2'); snd.unlock(); $('black').classList.add('on'); snd.stopAll(); setTimeout(() => { const v = video.outro; v.classList.remove('on'); v.pause(); delete v.dataset.loop; fresh(); window.focus(); $('view').focus({ preventScroll: true }); $('black').classList.remove('on'); begin(); }, 420); }
+function replay() { if (!is('score') || performance.now() - shownAt < 700) return; state('outro2'); snd.unlock(); bless(video.outro); curtain(true); snd.stopAll(); setTimeout(() => { const v = video.outro; v.classList.remove('on'); v.pause(); delete v.dataset.loop; fresh(); window.focus(); $('view').focus({ preventScroll: true }); begin(); }, 420); }
 // ---------------------------------------------------------------- sharing a run
 let run1 = null, shot = null, shotUrl = ''; const say = s => { $('smsg').textContent = s; };
 function dropCard() { shot = null; if (shotUrl) URL.revokeObjectURL(shotUrl); shotUrl = ''; $('cardimg').hidden = true; $('cardimg').removeAttribute('src'); $('cardwait').textContent = '成績圖製作中'; $('ssave').disabled = $('sgo').disabled = true; say(''); }
@@ -96,7 +102,7 @@ function saveShot() { if (!shot) return; const a = document.createElement('a'); 
 async function copyTo(b) { const ok = await copyLink(); if (ok) { b.textContent = '已複製'; clearTimeout(b.t); b.t = setTimeout(() => { b.textContent = '複製連結'; }, 1800); say(is('share') ? '連結已複製，貼給朋友就能玩' : ''); } else { if (is('score')) { await openShare(); } $('smsg').innerHTML = `複製不了，請自己選取這個網址：<a href="${LINK}" target="_blank" rel="noopener">${LINK}</a>`; } }
 $('toshare').onclick = openShare; $('sback').onclick = closeShare; $('sgo').onclick = sendShare; $('ssave').onclick = saveShot; for (const id of ['copy1', 'copy2']) $(id).onclick = () => copyTo($(id)); $('share').addEventListener('click', e => { if (e.target === $('share')) closeShare(); });
 function pause() { if (!is('play')) return; state('pause'); snd.hold(true); $('resume').focus({ preventScroll: true }); }
-function resume() { if (!is('pause')) return; snd.hold(false); state('play'); $('view').focus({ preventScroll: true }); }
+function resume() { if (!is('pause') || lost) return; snd.hold(false); state('play'); $('view').focus({ preventScroll: true }); }
 
 // ---------------------------------------------------------------- the two things a player can do
 const spot = n => () => chaser.spot(n);
@@ -140,21 +146,30 @@ function draw(dt) {
   hud.cue(cue && !cue.done ? cue : null, is('play') && flight.on && flight.phase === 'wait' ? flight.t / flight.wait : -1, key.lock); let edge = hurt * .95; if (cue && !cue.done) edge = Math.max(edge, c.still ? .55 : .5 + .2 * Math.sin(chaser.t * 26)); $('hurt').style.opacity = edge.toFixed(2);
   if (is('play') || is('win')) { if (is('play')) snd.loop('music', air ? .26 : .34, { a: LOOP * .6, b: LOOP * 1.6, k: .3 }); snd.loop('wing', player.fly > .05 ? .30 * player.fly : 0, { rate: 1 + player.speed / 60 }); snd.loop('scuttle', .42 * player.run, { rate: .85 + .35 * player.run }); }
 }
+let bugs = 0; const safe = f => { try { f(); } catch (e) { if (!bugs++) console.error(e); } }; // one bad moment must not stop the picture
 function frame(now) {
-  requestAnimationFrame(frame); let dt = (now - last) / 1000; last = now; if (!rafOn || document.hidden) return; const real = dt; dt = Math.min(dt, .1);
-  if (is('play') || is('ko') || is('win')) { if (is('ko')) { koT += dt; if (koT > 1.35) return goHome(); } if (is('win')) { koT += dt; if (koT > 1.9 && (!chaser.s || chaser.s > 41.3)) return goHome(); } const g = dt * slow, n = Math.max(1, Math.ceil(g / .0168)); for (let i = 0; i < n; i++) step(g / n); draw(g); if (real < .5) E.pace(real); }
+  requestAnimationFrame(frame); const real = (now - last) / 1000; if (!(real > 0)) return; /* a coarse browser clock can show the same time twice */ last = now; if (!rafOn || document.hidden) return; const dt = Math.min(real, .1);
+  if (performance.now() > by) { by = Infinity; if (is('intro')) begin(); else if (is('outro')) results(); }
+  if (lost) { if (is('play')) pause(); if (is('pause') && performance.now() - lost > 6000) { lost = 0; return fail('這台裝置的繪圖功能中斷了，畫面救不回來。重新載入就能再玩，之後會自動改用比較省資源的畫質。'); } }
+  if (is('play') || is('ko') || is('win')) { if (is('ko')) { koT += dt; if (koT > 1.35) return goHome(); } if (is('win')) { koT += dt; if (koT > 1.9 && (!chaser.s || chaser.s > 41.3)) return goHome(); } if (real < .5) E.pace(real); const g = dt * slow, n = Math.max(1, Math.ceil(g / .0168)); for (let i = 0; i < n; i++) safe(() => step(g / n)); safe(() => draw(g)); dirty = false; }
+  else if (dirty && !lost) { dirty = false; safe(() => draw(0)); } // the window changed size, or the graphics came back, while nothing is moving
 }
+addEventListener('resize', () => { dirty = true; });
+// the graphics chip can be taken away at any time: driver reset, low memory, the phone switching apps. Pause, and go on when it is back.
+$('view').addEventListener('webglcontextlost', e => { e.preventDefault(); lost = performance.now(); try { sessionStorage.setItem('roach-lite', '1'); } catch { /* private mode */ } if (is('play')) pause(); $('gone').hidden = false; $('resume').disabled = true; });
+$('view').addEventListener('webglcontextrestored', () => { lost = 0; dirty = true; $('gone').hidden = true; $('resume').disabled = false; if (is('pause')) $('resume').focus({ preventScroll: true }); });
 
 // ---------------------------------------------------------------- input: one key to react, one key to fly
 // physical key codes, so a Chinese input method in the way does not matter
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (is('share') && e.code === 'Escape') return closeShare(); if (is('play')) { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); } else if (e.code === 'KeyT') { if (!e.repeat) take(); e.preventDefault(); } else if (e.code === 'Escape' || e.code === 'KeyP') pause(); else if (e.code === 'KeyM' && !e.repeat) mute(); } else if (is('pause') && (e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) resume(); else if (e.code === 'Space' && (is('ko') || is('win') || is('outro') || is('outro2') || is('score') && (e.repeat || performance.now() - shownAt < 700))) e.preventDefault(); });
 // a held or late Space must not click whatever button has the focus
 addEventListener('keyup', e => { if (e.code === 'Space' && (is('play') || is('score') && performance.now() - shownAt < 700)) e.preventDefault(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (is('intro')) { video.intro.pause(); snd.hold(true); } } else if (is('intro')) { run(video.intro); snd.hold(false); } }); if (!touch) addEventListener('blur', pause);
+// coming back from another app: phones stop videos on the way out and do not start them again
+document.addEventListener('visibilitychange', () => { const home = is('outro') || is('score') || is('share'); if (document.hidden) { pause(); if (is('intro')) video.intro.pause(); if (is('intro') || home) snd.hold(true); return; } dirty = true; if (is('intro')) { by = performance.now() + 13000; run(video.intro); snd.hold(false); } else if (home) { if (is('outro')) by = performance.now() + 6000; if (urls.outro) run(video.outro); snd.hold(false); } }); if (!touch) addEventListener('blur', pause);
 const view = $('view'); view.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); press(); }); view.addEventListener('contextmenu', e => e.preventDefault());
 function mute() { snd.setMute(!snd.mute); $('bmute').innerHTML = snd.mute ? ICON.off : ICON.on; $('bmute').setAttribute('aria-pressed', snd.mute); $('bmute').setAttribute('aria-label', snd.mute ? '打開聲音' : '關閉聲音'); }
 const tapOn = (id, f) => { $(id).addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); f(); }); $(id).addEventListener('click', e => { if (e.detail === 0) f(); }); $(id).addEventListener('contextmenu', e => e.preventDefault()); }; tapOn('dodge', press); tapOn('fly', () => (flight.on ? press() : take()));
-$('start').onclick = start; $('skip').onclick = begin; $('bpause').onclick = pause; $('bmute').onclick = () => { mute(); view.focus({ preventScroll: true }); }; $('resume').onclick = resume; $('again').onclick = replay; $('again2').onclick = () => { snd.hold(false); state('title'); fresh(); view.focus({ preventScroll: true }); begin(); };
+$('start').onclick = start; $('skip').onclick = begin; $('bpause').onclick = pause; $('bmute').onclick = () => { mute(); view.focus({ preventScroll: true }); }; $('resume').onclick = resume; $('again').onclick = replay; $('again2').onclick = () => { if (lost) return; snd.hold(false); state('title'); fresh(); view.focus({ preventScroll: true }); begin(); };
 
 // a small handle for automated tests
 window.GAME = { setComfort: comfort, set, step, draw, begin, take, press, results, get player() { return player; }, get chaser() { return chaser; }, get cookies() { return cookies; }, get tally() { return tally; }, get cool() { return cool; }, get flight() { return flight; }, get key() { return key; }, get cue() { return cueNow(); }, get gt() { return gt; }, set gt(v) { gt = v; }, get E() { return E; }, set raf(v) { rafOn = v; last = performance.now(); }, set inv(v) { inv = v; }, urls, snd };
