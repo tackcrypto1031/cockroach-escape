@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>蟑螂大逃亡</title>
+<meta name="description" content="第一人稱 3D 反應小遊戲：你是一隻蟑螂，紅圈一出現就閃開人類的藍白拖鞋，還能飛到他臉上。電腦手機都能玩。">
+<link rel="canonical" href="https://tackcrypto1031.github.io/cockroach-escape/">
+<meta property="og:type" content="website"><meta property="og:locale" content="zh_TW"><meta property="og:url" content="https://tackcrypto1031.github.io/cockroach-escape/">
+<meta property="og:title" content="蟑螂大逃亡"><meta property="og:description" content="你是一隻蟑螂，拖鞋打下來的瞬間，閃開。電腦手機都能玩。">
+<meta property="og:image" content="https://tackcrypto1031.github.io/cockroach-escape/assets/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:,"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body data-state="load">
+<canvas id="view" tabindex="0" aria-label="遊戲畫面"></canvas>
+<div id="lens" aria-hidden="true"></div><div id="tunnel" aria-hidden="true"></div><div id="hurt" aria-hidden="true"></div>
+<video id="intro" class="clip" muted playsinline preload="auto"></video>
+<video id="outro" class="clip" muted playsinline preload="auto"></video>
+<div id="black" aria-hidden="true"><i></i><i></i></div>
+
+<section id="hud" aria-label="遊戲資訊">
+  <div id="tl"><div id="score"><b id="pts">0</b><span>/1000</span></div><div id="bar"><i></i></div><div id="lives" role="img" aria-label="剩餘 3 次"></div></div>
+  <div id="tc"><div id="pace"><b id="clock">0:00</b><span>反應 <b id="warn">1.0</b> 秒</span><span>每 <b id="gap">2.0</b> 秒一擊</span><i id="next"></i></div></div>
+  <div id="tr"><button id="bmute" type="button" aria-label="關閉聲音" aria-pressed="false"></button><button id="bpause" type="button" aria-label="暫停"></button></div>
+  <div id="call" role="status"></div><div id="pops" aria-hidden="true"></div>
+  <div id="cutin" aria-hidden="true"><div class="red"></div><div class="band"><img alt="" src="assets/ui_angry.webp"><img alt="" src="assets/ui_scared.webp"></div><b class="cut"></b><em></em></div>
+  <div id="cue" aria-hidden="true"><svg viewBox="-100 -100 200 200"><path class="g" d="M-1.2 -57.9L9.3 -47.8L20.5 -55.5L22.9 -45.0L35.7 -47.7L35.7 -33.3L53.4 -31.5L45.6 -19.0L61.9 -9.9L50.1 0.5L55.7 13.2L45.9 19.0L51.2 26.7L40.4 32.4L40.6 44.8L24.3 43.7L19.3 54.0L11.1 48.0L-1.3 59.6L-7.7 50.3L-19.8 55.4L-27.2 43.5L-37.4 47.5L-40.0 33.3L-51.6 28.0L-46.9 14.1L-60.5 11.3L-50.4 2.1L-60.6 -7.3L-47.1 -18.9L-49.6 -31.7L-38.2 -33.6L-38.0 -46.1L-24.3 -46.3L-21.0 -57.2L-11.6 -50.0Z"/><path class="k" d="M-2.1 -66.7L9.5 -44.8L26.5 -52.9L27.6 -39.1L47.2 -39.9L41.3 -16.9L64.5 -12.0L41.8 0.7L69.8 17.1L42.3 20.5L45.4 37.8L27.4 36.6L26.7 52.1L8.0 43.9L-1.9 72.0L-12.0 47.1L-29.9 64.1L-30.1 38.3L-48.3 35.0L-37.4 20.0L-64.1 10.9L-43.1 -0.7L-62.6 -14.3L-41.5 -19.1L-56.1 -45.7L-29.5 -38.7L-29.1 -67.8L-8.5 -41.1Z"/><path class="b" d="M-1.8 -56.6L8.5 -39.9L22.4 -44.9L24.6 -34.9L40.0 -33.9L36.8 -15.1L54.7 -10.2L37.3 0.6L59.2 14.5L37.7 18.3L38.6 32.1L24.4 32.6L22.6 44.2L7.1 39.2L-1.6 61.1L-10.7 42.0L-25.4 54.4L-26.9 34.1L-40.9 29.7L-33.3 17.9L-54.4 9.2L-38.4 -0.6L-53.1 -12.2L-37.0 -17.0L-47.6 -38.8L-26.3 -34.5L-24.7 -57.5L-7.6 -36.6Z"/></svg><b><span class="pc">空白鍵</span><span class="ph">點！</span></b><div class="lamps"><i></i><i></i><i></i></div></div>
+  <i id="dot" aria-hidden="true"></i>
+  <div id="verdict" aria-hidden="true"></div>
+  <button id="dodge" type="button" aria-label="閃躲"><b class="pc">空白鍵</b><em>閃躲</em></button>
+  <button id="fly" type="button" aria-label="起飛"><i class="lv"></i><u class="pc">T</u><svg class="w ph" viewBox="0 0 48 30" aria-hidden="true"><path d="M23 27C10 27 2 17 1 3c12-2 20 6 22 24zM25 27c13 0 21-10 22-24-12-2-20 6-22 24z"/></svg><em>起飛</em></button>
+</section>
+
+<button id="skip" type="button">跳過開場</button>
+
+<main id="title">
+  <div class="shot" aria-hidden="true"></div><div class="slash" aria-hidden="true"></div><div class="art" aria-hidden="true"><img class="hero" alt="" src="assets/ui_roach.webp"></div>
+  <div class="card">
+    <h1 aria-label="蟑螂大逃亡"><span class="cut" data-cut="蟑螂"></span><span class="cut" data-cut="大逃亡"></span></h1>
+    <p>你是一隻蟑螂，會自己跑去吃餅乾。你只要顧一件事：拖鞋打下來的瞬間，閃開。</p>
+    <div id="go"><button id="start" type="button" disabled><i></i><span>載入中 0%</span></button></div>
+    <dl class="how">
+      <div class="pc"><dt><kbd class="wide">空白鍵</kbd></dt><dd>紅圈一出現就按，閃開拖鞋</dd></div>
+      <div class="pc"><dt><kbd>T</kbd></dt><dd>起飛，再抓準時機按三次空白鍵</dd></div>
+      <div class="ph"><dt>點畫面</dt><dd>紅圈一出現就點，閃開拖鞋</dd></div>
+      <div class="ph"><dt>起飛鈕</dt><dd>起飛，再抓準時機點三次畫面</dd></div>
+      <div><dt class="bare"><s class="r"></s></dt><dd>反應時間從 1 秒縮到 0.2 秒</dd></div>
+    </dl>
+    <ul class="pay"><li><b>+10</b>吃餅乾</li><li><b>+20</b>飛到腿上</li><li><b>+30</b>飛到手上</li><li><b>+50</b>飛到臉上</li></ul>
+    <p class="end">滿 1000 分通關，挨三下就逃回窩裡。</p>
+    <div class="set" id="set1"></div>
+  </div>
+</main>
+
+<section id="pausebox" class="box" role="dialog" aria-modal="true" aria-labelledby="ph"><div><h2 id="ph">暫停中</h2><div class="set" id="set2"></div><button id="resume" type="button">繼續逃</button><button id="again2" type="button" class="alt">重新開始</button></div></section>
+<section id="result" class="box" role="dialog" aria-modal="true" aria-labelledby="rh"><i class="burst" aria-hidden="true"></i><img class="hero" alt="" src="assets/ui_roach.webp"><div><h2 id="rh">逃回窩裡了</h2><p id="total"><b>0</b><span>分</span></p><p id="best"></p><table><tbody id="rows"></tbody></table><div class="two"><button id="again" type="button">再逃一次</button><button id="toshare" type="button" class="alt">分享成績</button><button id="copy1" type="button" class="alt">複製連結</button></div></div></section>
+<section id="share" class="box" role="dialog" aria-modal="true" aria-labelledby="sh"><div><h2 id="sh">分享成績</h2><div id="cardbox"><img id="cardimg" alt="" hidden><span id="cardwait">成績圖製作中</span></div><div class="acts"><button id="sgo" type="button" disabled>分享給朋友</button><button id="ssave" type="button" class="alt" disabled>下載圖片</button><button id="copy2" type="button" class="alt">複製連結</button><button id="sback" type="button" class="plain">返回結算</button><p id="smsg" role="status"></p></div></div></section>
+<section id="fail" class="box" role="alert"><div><h2>跑不起來</h2><p id="failmsg"></p><button type="button" id="reload">重新載入</button></div></section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

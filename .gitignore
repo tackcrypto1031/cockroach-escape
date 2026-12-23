@@ -1,0 +1,4 @@
+# local only: test tools and unpacked source material
+dev/
+raw/
+package.json
